@@ -1,7 +1,19 @@
-venv/
-__pycache__/
-*.pyc
-*.wav
-*.mp3
+
+!output/.gitkeep
+!ref_voice/.gitkeep
+# Local flags and archives
+# Python environment and cache (big, machine-specific)
+# Your private voice samples and generated audio
+*.flac
 *.m4a
+*.mp3
+*.pyc
+*.rar
 *.srt
+*.wav
+*.zip
+__pycache__/
+output/*
+ref_voice/*
+tos_accepted.flag
+venv/
