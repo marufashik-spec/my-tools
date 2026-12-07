@@ -1,13 +1,17 @@
 """PC Cleaner - safe junk cleaner for Windows (no registry cleaning, no personal files).
 Deletes only the contents of well-known cache/temp folders. Files in use are skipped.
 """
-import os, glob, shutil, threading, ctypes, sys
-from ctypes import wintypes
+import os, glob, shutil, threading, ctypes, sys, subprocess
 
 IS_WIN = os.name == "nt"
+IS_MAC = sys.platform == "darwin"
+if IS_WIN:
+    from ctypes import wintypes
 
 
 def is_admin():
+    if not IS_WIN:
+        return True  # Mac version only touches your own user folders, no admin needed
     try:
         return bool(ctypes.windll.shell32.IsUserAnAdmin())
     except Exception:
@@ -18,7 +22,33 @@ def _env(name):
     return os.environ.get(name, "")
 
 
+def mac_categories():
+    home = os.path.expanduser("~")
+    lib = os.path.join(home, "Library")
+    return {
+        "App caches (close apps first)": dict(paths=[os.path.join(lib, "Caches")], admin=False, default=True,
+                                              note="~/Library/Caches. Apps rebuild them"),
+        "App logs": dict(paths=[os.path.join(lib, "Logs")], admin=False, default=True, note="~/Library/Logs"),
+        "Crash reports": dict(paths=[os.path.join(lib, "Logs", "DiagnosticReports")], admin=False, default=True,
+                              note="Old crash logs"),
+        "Xcode build cache": dict(paths=[os.path.join(lib, "Developer", "Xcode", "DerivedData")], admin=False,
+                                  default=False, note="Only if you use Xcode"),
+        "Chrome cache (close Chrome first)": dict(
+            paths=[os.path.join(lib, "Application Support", "Google", "Chrome", "*", "Service Worker", "CacheStorage"),
+                   os.path.join(lib, "Application Support", "Google", "Chrome", "*", "GPUCache")],
+            admin=False, default=False, note="Cache only. Passwords, history, logins are NOT touched"),
+        "Trash": dict(paths=[], admin=False, default=True, note="Empties the Trash (Finder may ask permission)",
+                      special="trash"),
+    }
+
+
 def categories():
+    if IS_MAC:
+        return mac_categories()
+    return win_categories()
+
+
+def win_categories():
     """name -> dict(paths=[glob patterns whose CONTENTS are deleted], admin=bool, note=str, default=bool)"""
     local = _env("LOCALAPPDATA")
     win = _env("SystemRoot") or r"C:\Windows"
@@ -54,7 +84,7 @@ def categories():
 
 # ---------- recycle bin (Windows API) ----------
 class SHQUERYRBINFO(ctypes.Structure):
-    _fields_ = [("cbSize", wintypes.DWORD), ("i64Size", ctypes.c_longlong), ("i64NumItems", ctypes.c_longlong)]
+    _fields_ = [("cbSize", ctypes.c_uint32), ("i64Size", ctypes.c_longlong), ("i64NumItems", ctypes.c_longlong)]
 
 
 def recycle_size():
@@ -127,14 +157,28 @@ def _size(path):
     return total
 
 
+def trash_size():
+    return _size(os.path.expanduser("~/.Trash"))
+
+
+def trash_empty():
+    subprocess.run(["osascript", "-e", 'tell application "Finder" to empty trash'], capture_output=True)
+
+
 def scan(cat):
     if cat.get("special") == "recycle":
         return recycle_size()
+    if cat.get("special") == "trash":
+        return trash_size()
     return sum(_size(p) for p in _targets(cat))
 
 
 def clean(cat):
     """returns (freed_bytes, skipped_count)"""
+    if cat.get("special") == "trash":
+        before = trash_size()
+        trash_empty()
+        return max(0, before - trash_size()), 0
     if cat.get("special") == "recycle":
         before = recycle_size()
         recycle_empty()
@@ -171,13 +215,15 @@ def run_gui():
 
     cats = categories()
     root = tk.Tk()
-    root.title("PC Cleaner (safe)")
+    root.title("Mac Cleaner (safe)" if IS_MAC else "PC Cleaner (safe)")
     root.geometry("720x620")
     admin = is_admin()
 
     top = ttk.Label(root, font=("Segoe UI", 10),
                     text=("Running as Administrator" if admin else
                           "NOT Administrator: Windows Temp / Prefetch / Update cache will be skipped. Use RunCleaner.bat"))
+    if IS_MAC:
+        top.config(text="Mac: cleans only your own user caches, logs and Trash. No admin needed.")
     top.pack(anchor="w", padx=12, pady=(10, 4))
 
     frame = ttk.Frame(root)
@@ -193,7 +239,7 @@ def run_gui():
         ttk.Label(frame, text=c["note"], foreground="#666").grid(row=i, column=2, sticky="w")
     frame.columnconfigure(2, weight=1)
 
-    log = tk.Text(root, height=12, state="disabled", font=("Consolas", 9))
+    log = tk.Text(root, height=12, state="disabled", font=("Menlo" if IS_MAC else "Consolas", 10 if IS_MAC else 9))
     log.pack(fill="both", expand=True, padx=12, pady=10)
 
     def write(msg):
@@ -263,7 +309,7 @@ def run_gui():
 
 
 if __name__ == "__main__":
-    if not IS_WIN:
-        print("Windows only.")
+    if not (IS_WIN or IS_MAC):
+        print("Windows or Mac only.")
         sys.exit(1)
     run_gui()

@@ -1,0 +1,26 @@
+Mac Cleaner - Mac-এর জাঙ্ক ফাইল নিরাপদে মোছা
+
+যা মোছে (শুধু তোমার নিজের ইউজার ফোল্ডার থেকে, admin লাগে না):
+- App caches (~/Library/Caches): অ্যাপগুলো পরে নিজে আবার বানিয়ে নেয়
+- App logs (~/Library/Logs)
+- Crash reports
+- Trash (খালি করা)
+- ঐচ্ছিক (ডিফল্টে টিক নেই): Xcode build cache, Chrome cache
+
+যা ছোঁয় না: তোমার ডকুমেন্ট, ছবি, ভিডিও, পাসওয়ার্ড, ব্রাউজার history, সিস্টেম ফাইল।
+
+যা লাগবে: Python 3, python.org থেকে নামানো (https://www.python.org/downloads/macos/)
+নতুন কোনো প্যাকেজ ইনস্টল লাগে না।
+
+চালানোর নিয়ম:
+1. সব অ্যাপ (বিশেষ করে Chrome, Premiere, CapCut) বন্ধ করো।
+2. Terminal খোলো (Cmd+Space চেপে "Terminal" লেখো)।
+3. "bash " লেখো (bash তারপর একটা স্পেস), তারপর run_mac.command ফাইল টেনে Terminal-এ ছেড়ে Enter চাপো।
+4. উইন্ডো খুললে যেগুলো মুছতে চাও টিক দাও → "1. Analyze" (কোনটায় কত জায়গা দেখাবে) → "2. Clean selected"।
+5. মোছার আগে একবার নিশ্চিত হতে চাইবে, Yes দিলে মুছবে।
+
+নোট:
+- প্রথমবার Trash খালি করার সময় macOS জিজ্ঞেস করতে পারে "Terminal wants to control Finder", OK দাও।
+- কোনো Size "0" দেখালে হয়তো macOS ওই ফোল্ডার পড়ার অনুমতি দেয়নি। চাইলে System Settings → Privacy & Security →
+  Full Disk Access-এ Terminal চালু করো (না করলেও বাকিগুলো কাজ করবে)।
+- ব্যবহারে থাকা ফাইল নিজে থেকে স্কিপ হয়।
