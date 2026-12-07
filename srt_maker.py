@@ -193,7 +193,7 @@ def _split_cues(chunks, max_chars):
     return cues
 
 
-def make_srt(audio, model_size, lang, script_text, max_chars, log):
+def make_srt(audio, model_size, lang, script_text, max_chars, log, out_dir=None):
     log(f"Listening: {os.path.basename(audio)} ...")
     if lang == "bn":
         chunks = bangla_chunks(audio, log)        # (start, end, text) per phrase
@@ -214,9 +214,12 @@ def make_srt(audio, model_size, lang, script_text, max_chars, log):
         log(f"Script mode: {len(lines)} lines placed on the audio timeline.")
     else:
         cues = _split_cues(chunks, max_chars)
-    out = os.path.splitext(audio)[0] + ".srt"
-    if os.path.exists(out):
-        out = os.path.splitext(audio)[0] + "_new.srt"
+    base = os.path.splitext(os.path.basename(audio))[0]
+    folder = out_dir or os.path.dirname(audio)
+    out = os.path.join(folder, base + ".srt")
+    n = 1
+    while os.path.exists(out):
+        out = os.path.join(folder, f"{base}_new{'' if n == 1 else n}.srt"); n += 1
     write_srt(cues, out)
     log(f"Saved: {out}")
     return out
@@ -243,6 +246,19 @@ def gui():
     ttk.Label(f2, text="Max chars/line:").pack(side="left", padx=(12, 0))
     mc = tk.IntVar(value=42); ttk.Spinbox(f2, from_=20, to=90, textvariable=mc, width=5).pack(side="left", padx=4)
 
+    f3 = ttk.Frame(root); f3.pack(fill="x", padx=10, pady=(8, 0))
+    out_dir = tk.StringVar(value="")
+    out_lbl = ttk.Label(f3, text="Save to: same folder as the audio")
+    def pick_dir():
+        d = filedialog.askdirectory(title="Choose where to save the .srt")
+        if d:
+            out_dir.set(d); out_lbl.config(text="Save to: " + d)
+    def reset_dir():
+        out_dir.set(""); out_lbl.config(text="Save to: same folder as the audio")
+    ttk.Button(f3, text="Choose save folder", command=pick_dir).pack(side="left")
+    ttk.Button(f3, text="Reset", command=reset_dir).pack(side="left", padx=4)
+    out_lbl.pack(side="left", padx=8)
+
     ttk.Label(root, text="2. (Optional, best for Bangla) paste the exact script here. Leave empty for auto transcription. [tags] are removed automatically.").pack(anchor="w", padx=10, pady=(10, 2))
     script = scrolledtext.ScrolledText(root, height=12, font=("Nirmala UI", 10)); script.pack(fill="both", padx=10)
     def load_txt():
@@ -256,8 +272,25 @@ def gui():
         def f():
             logw.config(state="normal"); logw.insert("end", m + "\n"); logw.see("end"); logw.config(state="disabled")
         root.after(0, f)
-    btn = ttk.Button(root, text="3. Make SRT")
-    btn.pack(pady=(0, 10))
+    bf = ttk.Frame(root); bf.pack(pady=(0, 10))
+    btn = ttk.Button(bf, text="3. Make SRT"); btn.pack(side="left", padx=4)
+    last = {"path": None}
+    def save_as():
+        p = last["path"]
+        if not p or not os.path.exists(p):
+            messagebox.showinfo("SRT Maker", "Make an SRT first."); return
+        dst = filedialog.asksaveasfilename(title="Save SRT as", defaultextension=".srt",
+                                           initialfile=os.path.basename(p),
+                                           initialdir=os.path.dirname(p),
+                                           filetypes=[("Subtitle", "*.srt"), ("All", "*.*")])
+        if dst:
+            import shutil
+            shutil.copyfile(p, dst); log("Saved a copy: " + dst)
+    btn_save = ttk.Button(bf, text="Save as...", command=save_as, state="disabled"); btn_save.pack(side="left", padx=4)
+    def open_folder():
+        p = last["path"]
+        if p: os.startfile(os.path.dirname(p))
+    btn_open = ttk.Button(bf, text="Open folder", command=open_folder, state="disabled"); btn_open.pack(side="left", padx=4)
     def run():
         if not files:
             messagebox.showinfo("SRT Maker", "Choose an audio file first."); return
@@ -266,8 +299,10 @@ def gui():
         def work():
             try:
                 for a in files:
-                    make_srt(a, model.get(), lang.get(), txt if len(files) == 1 else "", mc.get(), log)
-                log("DONE. The .srt is saved next to the audio.")
+                    last["path"] = make_srt(a, model.get(), lang.get(), txt if len(files) == 1 else "", mc.get(), log,
+                                            out_dir.get() or None)
+                    root.after(0, lambda: (btn_save.config(state="normal"), btn_open.config(state="normal")))
+                log("DONE. Use 'Save as...' to save a copy anywhere.")
             except Exception as e:
                 log("ERROR: " + repr(e))
             root.after(0, lambda: btn.config(state="normal"))
