@@ -7,7 +7,7 @@
 | `srt-maker/` | অডিও থেকে বাংলা/ইংরেজি `.srt` সাবটাইটেল | `windows/` ও `mac/` |
 | `voice-clone/` | ভয়েস ক্লোন (XTTS-v2), বাংলা TTS, ভয়েস এডিট | `windows/` ও `mac/` |
 | `pc-cleaner/` | Temp ও জাঙ্ক ফাইল পরিষ্কার | `windows/` ও `mac/` |
-| `netspeed/` | টাস্কবারে ইন্টারনেট স্পিড | Windows |
+| `netspeed/` | টাস্কবার (Win) / মেনু বারে (Mac) ইন্টারনেট স্পিড | `windows/` ও `mac/` |
 
 প্রতিটা ফোল্ডারের ভেতরের README বা `ব্যবহারের নিয়ম.txt` দেখো।
 
