@@ -1,11 +1,16 @@
 """SRT Maker - audio (mp3/wav/m4a...) -> .srt, Bangla + English, runs locally (faster-whisper).
 Mode A: auto transcribe.  Mode B: give the script .txt -> exact script text with timings from the audio."""
-import os, re, sys, glob, threading, difflib
+import os, re, sys, glob, threading, difflib, subprocess
+
+IS_WIN = os.name == "nt"
+IS_MAC = sys.platform == "darwin"
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def _add_cuda_dlls():
+    if not IS_WIN:
+        return
     # pip packages nvidia-cublas-cu12 / nvidia-cudnn-cu12 keep their DLLs in site-packages\nvidia\*\bin
     for sp in sys.path:
         for d in glob.glob(os.path.join(sp, "nvidia", "*", "bin")):
@@ -25,6 +30,8 @@ def load_model(size, log):
         return _model_cache[size]
     _add_cuda_dlls()
     try:
+        if IS_MAC:
+            raise RuntimeError("Mac: faster-whisper runs on CPU")
         m = WhisperModel(size, device="cuda", compute_type="float16")
         log(f"Model '{size}' loaded on GPU (CUDA).")
     except Exception as e:
@@ -46,6 +53,9 @@ def load_bn(log):
     if torch.cuda.is_available():
         asr = pipeline("automatic-speech-recognition", model=BN_MODEL, device=0, torch_dtype=torch.float16)
         log("Bangla model loaded on GPU.")
+    elif IS_MAC and getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+        asr = pipeline("automatic-speech-recognition", model=BN_MODEL, device="mps", torch_dtype=torch.float32)
+        log("Bangla model loaded on Apple GPU (MPS).")
     else:
         asr = pipeline("automatic-speech-recognition", model=BN_MODEL, device=-1)
         log("Bangla model loaded on CPU (slower).")
@@ -260,7 +270,7 @@ def gui():
     out_lbl.pack(side="left", padx=8)
 
     ttk.Label(root, text="2. (Optional, best for Bangla) paste the exact script here. Leave empty for auto transcription. [tags] are removed automatically.").pack(anchor="w", padx=10, pady=(10, 2))
-    script = scrolledtext.ScrolledText(root, height=12, font=("Nirmala UI", 10)); script.pack(fill="both", padx=10)
+    script = scrolledtext.ScrolledText(root, height=12, font=(("Nirmala UI" if IS_WIN else "Kohinoor Bangla" if IS_MAC else "TkDefaultFont"), 12 if IS_MAC else 10)); script.pack(fill="both", padx=10)
     def load_txt():
         p = filedialog.askopenfilename(filetypes=[("Text", "*.txt")])
         if p:
@@ -289,7 +299,15 @@ def gui():
     btn_save = ttk.Button(bf, text="Save as...", command=save_as, state="disabled"); btn_save.pack(side="left", padx=4)
     def open_folder():
         p = last["path"]
-        if p: os.startfile(os.path.dirname(p))
+        if not p:
+            return
+        d = os.path.dirname(p)
+        if IS_WIN:
+            os.startfile(d)
+        elif IS_MAC:
+            subprocess.Popen(["open", d])
+        else:
+            subprocess.Popen(["xdg-open", d])
     btn_open = ttk.Button(bf, text="Open folder", command=open_folder, state="disabled"); btn_open.pack(side="left", padx=4)
     def run():
         if not files:
