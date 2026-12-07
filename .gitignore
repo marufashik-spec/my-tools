@@ -1,19 +1,20 @@
-
-!output/.gitkeep
-!ref_voice/.gitkeep
-# Local flags and archives
-# Python environment and cache (big, machine-specific)
-# Your private voice samples and generated audio
-*.flac
-*.m4a
-*.mp3
-*.pyc
-*.rar
-*.srt
-*.wav
-*.zip
-__pycache__/
-output/*
-ref_voice/*
-tos_accepted.flag
+# Python environment and cache
 venv/
+__pycache__/
+*.pyc
+
+# Audio, subtitles, archives
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.srt
+*.rar
+*.zip
+
+# Private voice samples and outputs (keep empty folders)
+output/*
+!output/.gitkeep
+ref_voice/*
+!ref_voice/.gitkeep
+tos_accepted.flag
