@@ -27,8 +27,7 @@ SRT Maker (Mac) - অডিও থেকে .srt সাবটাইটেল (�
 
 নোট:
 - প্রথমবার মডেল ডাউনলোড হবে (বাংলা ~৩ GB, ইংরেজি large-v3 ~৩ GB, যেটা লাগে সেটাই)।
-- বাংলা মডেল Apple Silicon-এর GPU (MPS) ব্যবহার করে। ইংরেজি মডেল Mac-এ শুধু CPU-তে চলে, তাই ইংরেজিতে
-  দ্রুততার জন্য "English model"-এ medium বা small বেছে নিতে পারো।
+- বাংলা আর ইংরেজি দুটো মডেলই Apple Silicon-এর GPU (MPS) ব্যবহার করে।
 - অ্যাপের লগে "Bangla model loaded on Apple GPU (MPS)" দেখালে GPU-তে চলছে; "on CPU" দেখালে setup_mac.command আবার চালাও।
 - [excited] এর মতো ট্যাগ স্ক্রিপ্ট থেকে নিজেই বাদ যায়।
 
