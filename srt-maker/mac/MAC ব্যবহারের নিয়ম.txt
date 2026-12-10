@@ -9,6 +9,8 @@ SRT Maker (Mac) - অডিও থেকে .srt সাবটাইটেল (�
 1. Terminal খোলো (Spotlight-এ Cmd+Space চেপে "Terminal" লেখো)।
 2. "bash " লেখো (bash তারপর একটা স্পেস), তারপর setup_mac.command ফাইলটা টেনে Terminal-এ ছেড়ে দাও, Enter চাপো।
 3. ইন্টারনেট লাগবে, ২০-৩০ মিনিট লাগতে পারে (প্রায় ২-৩ GB নামবে)।
+   শেষে "Apple GPU (MPS): YES" দেখালে বাংলা মডেল GPU-তে চলবে (দ্রুত)।
+   "NO" দেখালে CPU-তে চলবে (Intel Mac বা পুরনো macOS-এ এটাই স্বাভাবিক)।
 4. "Setup finished" দেখালে Enter চেপে বন্ধ করো।
 
 প্রতিবার:
@@ -27,6 +29,7 @@ SRT Maker (Mac) - অডিও থেকে .srt সাবটাইটেল (�
 - প্রথমবার মডেল ডাউনলোড হবে (বাংলা ~৩ GB, ইংরেজি large-v3 ~৩ GB, যেটা লাগে সেটাই)।
 - বাংলা মডেল Apple Silicon-এর GPU (MPS) ব্যবহার করে। ইংরেজি মডেল Mac-এ শুধু CPU-তে চলে, তাই ইংরেজিতে
   দ্রুততার জন্য "English model"-এ medium বা small বেছে নিতে পারো।
+- অ্যাপের লগে "Bangla model loaded on Apple GPU (MPS)" দেখালে GPU-তে চলছে; "on CPU" দেখালে setup_mac.command আবার চালাও।
 - [excited] এর মতো ট্যাগ স্ক্রিপ্ট থেকে নিজেই বাদ যায়।
 
 সমস্যা হলে:
