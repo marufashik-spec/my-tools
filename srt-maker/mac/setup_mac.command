@@ -17,7 +17,11 @@ fi
 $PY -m venv venv
 source venv/bin/activate
 python -m pip install --upgrade pip
-pip install torch faster-whisper transformers accelerate
+pip install faster-whisper transformers accelerate
+# PyTorch last, so nothing replaces it. On Apple Silicon the normal build already includes Apple GPU (MPS).
+pip install --upgrade torch
+echo
+python -c "import torch,platform; m=torch.backends.mps.is_available(); print('Torch', torch.__version__, '|', 'Apple GPU (MPS): YES - Bangla will use the GPU' if m else 'Apple GPU (MPS): NO - will run on CPU (Intel Mac or old macOS)')"
 echo
 echo "Setup finished. Now open run_mac.command"
 read -p "Press Enter to close"
