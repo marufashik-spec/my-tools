@@ -25,46 +25,63 @@ _model_cache = {}
 
 
 def load_model(size, log):
-    from faster_whisper import WhisperModel
+    """faster-whisper model. Returns (model, on_gpu)."""
     if size in _model_cache:
         return _model_cache[size]
-    _add_cuda_dlls()
+    _add_cuda_dlls()                       # add NVIDIA DLL folders BEFORE ctranslate2 loads
+    from faster_whisper import WhisperModel
     try:
         if IS_MAC:
             raise RuntimeError("Mac: faster-whisper runs on CPU")
         m = WhisperModel(size, device="cuda", compute_type="float16")
-        log(f"Model '{size}' loaded on GPU (CUDA).")
+        log(f"English model '{size}' loaded on GPU (CUDA).")
+        res = (m, True)
     except Exception as e:
-        log(f"GPU not usable ({str(e)[:80]}). Using CPU, it will be slower.")
-        m = WhisperModel(size, device="cpu", compute_type="int8")
-    _model_cache[size] = m
-    return m
+        log(f"faster-whisper GPU not usable: {str(e)[:160]}")
+        res = (None, False)
+    _model_cache[size] = res
+    return res
+
+
+def torch_gpu():
+    try:
+        import torch
+        if torch.cuda.is_available():
+            return "cuda"
+        if IS_MAC and torch.backends.mps.is_available():
+            return "mps"
+    except Exception:
+        pass
+    return None
 
 
 BN_MODEL = "OmiKhan/bangla-asr-whisper-medium"   # Bangla fine-tuned Whisper (apache-2.0)
+EN_MODELS = {"large-v3": "openai/whisper-large-v3-turbo", "medium": "openai/whisper-medium",
+             "small": "openai/whisper-small"}     # used on GPU through PyTorch
 
 
-def load_bn(log):
-    if "bn" in _model_cache:
-        return _model_cache["bn"]
+def load_hf(model_name, log):
+    if model_name in _model_cache:
+        return _model_cache[model_name]
     import torch
     from transformers import pipeline
     _add_cuda_dlls()
-    if torch.cuda.is_available():
-        asr = pipeline("automatic-speech-recognition", model=BN_MODEL, device=0, torch_dtype=torch.float16)
-        log("Bangla model loaded on GPU.")
-    elif IS_MAC and getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
-        asr = pipeline("automatic-speech-recognition", model=BN_MODEL, device="mps", torch_dtype=torch.float32)
-        log("Bangla model loaded on Apple GPU (MPS).")
+    dev = torch_gpu()
+    if dev == "cuda":
+        asr = pipeline("automatic-speech-recognition", model=model_name, device=0, torch_dtype=torch.float16)
+        log(f"{model_name} loaded on GPU.")
+    elif dev == "mps":
+        asr = pipeline("automatic-speech-recognition", model=model_name, device="mps", torch_dtype=torch.float32)
+        log(f"{model_name} loaded on Apple GPU (MPS).")
     else:
-        asr = pipeline("automatic-speech-recognition", model=BN_MODEL, device=-1)
-        log("Bangla model loaded on CPU (slower).")
-    _model_cache["bn"] = asr
+        asr = pipeline("automatic-speech-recognition", model=model_name, device=-1)
+        log(f"{model_name} loaded on CPU (slower).")
+    _model_cache[model_name] = asr
     return asr
 
 
-def bangla_chunks(audio_path, log):
-    """cut audio at pauses (Silero VAD) and transcribe each phrase with the Bangla model"""
+def vad_chunks(audio_path, log, model_name=BN_MODEL, lang="bn"):
+    """cut audio at pauses (Silero VAD) and transcribe each phrase with a Whisper model on PyTorch"""
     from faster_whisper.vad import get_speech_timestamps, VadOptions
     from faster_whisper.audio import decode_audio
     sr = 16000
@@ -72,19 +89,26 @@ def bangla_chunks(audio_path, log):
     spans = get_speech_timestamps(a, VadOptions(min_silence_duration_ms=250, speech_pad_ms=120,
                                                 max_speech_duration_s=12))
     log(f"Found {len(spans)} speech phrases.")
-    asr = load_bn(log)
+    asr = load_hf(model_name, log)
+    gk = {"task": "transcribe"}
+    if lang and lang != "auto":
+        gk["language"] = lang
     out = []
     B = 8
     for i in range(0, len(spans), B):
         part = spans[i:i + B]
         clips = [{"raw": a[p["start"]:p["end"]], "sampling_rate": sr} for p in part]
-        res = asr(clips, batch_size=B, generate_kwargs={"language": "bn", "task": "transcribe"})
+        res = asr(clips, batch_size=B, generate_kwargs=gk)
         for p, r in zip(part, res):
             text = r["text"].strip()
             if text:
                 out.append((p["start"] / sr, p["end"] / sr, text))
                 log(f"  {ts(p['end'] / sr)}  {text[:60]}")
     return out
+
+
+def bangla_chunks(audio_path, log):
+    return vad_chunks(audio_path, log, BN_MODEL, "bn")
 
 
 def ts(t):
@@ -203,21 +227,36 @@ def _split_cues(chunks, max_chars):
     return cues
 
 
+def _fw_transcribe(model, audio, lang, log):
+    segs, info = model.transcribe(audio, language=None if lang == "auto" else lang,
+                                  word_timestamps=True, vad_filter=True, beam_size=5)
+    chunks, words = [], []
+    for sg in segs:
+        chunks.append((sg.start, sg.end, sg.text.strip()))
+        for w in (sg.words or []):
+            words.append((w.start, w.end, w.word))
+        log(f"  {ts(sg.end)}  {sg.text.strip()[:60]}")
+    return chunks, words
+
+
 def make_srt(audio, model_size, lang, script_text, max_chars, log, out_dir=None):
     log(f"Listening: {os.path.basename(audio)} ...")
     if lang == "bn":
         chunks = bangla_chunks(audio, log)        # (start, end, text) per phrase
         words = chunks
     else:
-        model = load_model(model_size, log)
-        segs, info = model.transcribe(audio, language=None if lang == "auto" else lang,
-                                      word_timestamps=True, vad_filter=True, beam_size=5)
-        chunks, words = [], []
-        for sg in segs:
-            chunks.append((sg.start, sg.end, sg.text.strip()))
-            for w in (sg.words or []):
-                words.append((w.start, w.end, w.word))
-            log(f"  {ts(sg.end)}  {sg.text.strip()[:60]}")
+        model, on_gpu = load_model(model_size, log)
+        if not on_gpu and torch_gpu():
+            log("Using the GPU through PyTorch instead.")
+            chunks = vad_chunks(audio, log, EN_MODELS.get(model_size, EN_MODELS["large-v3"]), lang)
+            words = chunks
+        else:
+            if model is None:
+                from faster_whisper import WhisperModel
+                log("No GPU found. Using CPU, it will be slower.")
+                model = WhisperModel(model_size, device="cpu", compute_type="int8")
+                _model_cache[model_size] = (model, False)
+            chunks, words = _fw_transcribe(model, audio, lang, log)
     if script_text.strip():
         lines = script_lines(script_text, max_chars)
         cues = align_script(words, lines)
