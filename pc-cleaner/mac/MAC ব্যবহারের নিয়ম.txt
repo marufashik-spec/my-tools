@@ -9,7 +9,8 @@ Mac Cleaner - Mac-এর জাঙ্ক ফাইল নিরাপদে ম�
 
 যা ছোঁয় না: তোমার ডকুমেন্ট, ছবি, ভিডিও, পাসওয়ার্ড, ব্রাউজার history, সিস্টেম ফাইল।
 
-যা লাগবে: Python 3, python.org থেকে নামানো (https://www.python.org/downloads/macos/)
+যা লাগবে: Python 3.12 বা 3.13, python.org থেকে নামানো (https://www.python.org/downloads/macos/)
+(Mac-এর নিজের python3 দিয়ে চালালে উইন্ডো কালো/ফাঁকা আসে, তাই python.org-এরটা লাগবে।)
 নতুন কোনো প্যাকেজ ইনস্টল লাগে না।
 
 চালানোর নিয়ম:
@@ -20,6 +21,8 @@ Mac Cleaner - Mac-এর জাঙ্ক ফাইল নিরাপদে ম�
 5. মোছার আগে একবার নিশ্চিত হতে চাইবে, Yes দিলে মুছবে।
 
 নোট:
+- উইন্ডো কালো/ফাঁকা এলে: python.org থেকে Python 3.13 ইনস্টল করো, তারপর আবার run_mac.command চালাও।
+  Terminal-এ "Using: ..." লাইনে কোন Python চলছে দেখাবে।
 - প্রথমবার Trash খালি করার সময় macOS জিজ্ঞেস করতে পারে "Terminal wants to control Finder", OK দাও।
 - কোনো Size "0" দেখালে হয়তো macOS ওই ফোল্ডার পড়ার অনুমতি দেয়নি। চাইলে System Settings → Privacy & Security →
   Full Disk Access-এ Terminal চালু করো (না করলেও বাকিগুলো কাজ করবে)।
