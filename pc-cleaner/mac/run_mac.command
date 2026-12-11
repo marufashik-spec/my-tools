@@ -1,11 +1,17 @@
 #!/bin/bash
 cd "$(dirname "$0")"
+# --- find a Python whose Tk works on macOS (python.org build, Tk 8.6.13 or newer) ---
+tk_ok() { "$1" -c "import tkinter,sys; v=tkinter.Tcl().eval('info patchlevel'); p=[int(x) for x in v.split('.')[:3]]; sys.exit(0 if p>=[8,6,13] else 1)" >/dev/null 2>&1; }
 PY=""
-for v in 3.13 3.12 3.11 3.10 3; do
-  if command -v python$v >/dev/null 2>&1 && python$v -c "import tkinter" >/dev/null 2>&1; then PY=python$v; break; fi
+for c in /Library/Frameworks/Python.framework/Versions/3.1[0-9]/bin/python3 /opt/homebrew/bin/python3.1[0-9] /usr/local/bin/python3.1[0-9] python3.13 python3.12 python3.11 python3.10; do
+  if command -v "$c" >/dev/null 2>&1 && tk_ok "$c"; then PY="$c"; break; fi
 done
 if [ -z "$PY" ]; then
-  echo "Python with tkinter not found. Install Python from https://www.python.org/downloads/macos/"
+  echo "No Python with a working window library (Tk 8.6.13+) was found."
+  echo "Apple's built-in python3 shows a blank black window on new macOS."
+  echo "Fix: install Python 3.12 or 3.13 from https://www.python.org/downloads/macos/ (the macOS installer),"
+  echo "then run this file again."
   read -p "Press Enter to close"; exit 1
 fi
-$PY cleaner.py
+echo "Using: $PY  (Tk $("$PY" -c "import tkinter;print(tkinter.Tcl().eval('info patchlevel'))"))"
+"$PY" cleaner.py
