@@ -22,8 +22,9 @@ python -m pip install --upgrade pip
 pip install faster-whisper transformers accelerate
 # PyTorch last, so nothing replaces it. On Apple Silicon the normal build already includes Apple GPU (MPS).
 pip install --upgrade torch
+echo "Checking the Apple GPU..."
+bash run_mac.command --checkonly
 echo
-python -c "import torch,platform; m=torch.backends.mps.is_available(); print('Torch', torch.__version__, '|', 'Apple GPU (MPS): YES - Bangla will use the GPU' if m else 'Apple GPU (MPS): NO - will run on CPU (Intel Mac or old macOS)')"
-echo
-echo "Setup finished. Now open run_mac.command"
-read -p "Press Enter to close"
+echo "Setup finished. From now on just run run_mac.command"
+[ -t 0 ] && read -p "Press Enter to close"
+exit 0
